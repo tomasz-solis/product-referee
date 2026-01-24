@@ -1,92 +1,84 @@
 import pandas as pd
 import numpy as np
+import logging
 from scipy import stats
+import config
+
+logger = logging.getLogger(__name__)
 
 class BayesianReasoning:
-    """
-    A toolkit for the Analyst Agent to perform Bayesian Inference 
-    on Product Metrics.
-    """
-    
     def analyze_experiment(self, df: pd.DataFrame, metric: str = 'days_to_submit'):
-        """
-        Takes raw logs, clusters by Company (B2B Requirement), 
-        and runs a Bayesian analysis.
-        """
-        print(f"🕵️ Agent is analyzing '{metric}' using Bayesian Inference...")
-        
-        # 1. AGGREGATE (The B2B 'Cluster' Step)
-        # Critical: We must aggregate to Company level first to avoid false positives
-        df_company_level = df.groupby(['company_id', 'experiment_group'])[metric].mean().reset_index()
-        
-        # 2. SEPARATE GROUPS
-        control = df_company_level[df_company_level['experiment_group'] == 'control'][metric].values
-        treatment = df_company_level[df_company_level['experiment_group'] == 'treatment'][metric].values
-        
-        # 3. BAYESIAN SIMULATION (Monte Carlo)
-        # We model the posterior distribution of the Mean for both groups.
-        # Using Student-T distribution which approximates the posterior 
-        # for a Normal likelihood with unknown variance (standard practice).
-        
-        n_samples = 100_000
-        
-        # Simulation for Control Group
-        # loc = mean, scale = standard error
-        control_posterior = stats.t.rvs(df=len(control)-1, 
-                                      loc=np.mean(control), 
-                                      scale=stats.sem(control), 
-                                      size=n_samples)
-                                      
-        # Simulation for Treatment Group
-        treatment_posterior = stats.t.rvs(df=len(treatment)-1, 
-                                        loc=np.mean(treatment), 
-                                        scale=stats.sem(treatment), 
-                                        size=n_samples)
-        
-        # 4. CALCULATE METRICS
-        # Since lower is better for 'days_to_submit', we check prob(Treatment < Control)
-        # For revenue (higher is better), we'd check prob(Treatment > Control)
+        logger.info(f"analyzing {metric}")
+
+        if df.empty:
+            raise ValueError("empty dataframe")
+
+        required_cols = {'company_id', 'experiment_group', metric}
+        if not required_cols.issubset(df.columns):
+            raise ValueError(f"missing columns: {required_cols - set(df.columns)}")
+
+        # aggregate to company level (B2B requirement)
+        df_agg = df.groupby(['company_id', 'experiment_group'])[metric].mean().reset_index()
+
+        ctrl = df_agg[df_agg['experiment_group'] == 'control'][metric].values
+        trt = df_agg[df_agg['experiment_group'] == 'treatment'][metric].values
+
+        if len(ctrl) < 2 or len(trt) < 2:
+            raise ValueError("not enough samples: ctrl=%d, trt=%d" % (len(ctrl), len(trt)))
+
+        n_samples = config.MONTE_CARLO_SAMPLES
+
+        ctrl_post = stats.t.rvs(
+            df=len(ctrl)-1,
+            loc=np.mean(ctrl),
+            scale=stats.sem(ctrl),
+            size=n_samples
+        )
+
+        trt_post = stats.t.rvs(
+            df=len(trt)-1,
+            loc=np.mean(trt),
+            scale=stats.sem(trt),
+            size=n_samples
+        )
         
         if metric == 'days_to_submit':
-            prob_better = np.mean(treatment_posterior < control_posterior)
-            uplift_dist = (control_posterior - treatment_posterior) # Positive means we saved days
+            prob = np.mean(trt_post < ctrl_post)
+            lift = ctrl_post - trt_post
         else:
-            prob_better = np.mean(treatment_posterior > control_posterior)
-            uplift_dist = (treatment_posterior - control_posterior)
-            
-        expected_uplift = np.mean(uplift_dist)
-        credible_interval = np.percentile(uplift_dist, [2.5, 97.5])
-        
-        # 5. RISK ASSESSMENT (Principal Level Thinking)
-        # "Expected Loss": If we switch to Treatment, but it's actually worse, 
-        # what is the average penalty?
-        loss_dist = np.where(uplift_dist < 0, uplift_dist, 0)
-        expected_loss = np.abs(np.mean(loss_dist))
+            prob = np.mean(trt_post > ctrl_post)
+            lift = trt_post - ctrl_post
+
+        mean_lift = np.mean(lift)
+        ci = np.percentile(lift, [2.5, 97.5])
+
+        # expected loss if we're wrong
+        loss = np.where(lift < 0, lift, 0)
+        exp_loss = np.abs(np.mean(loss))
 
         return {
             "decision_metric": "Probability to Beat Control",
-            "value": round(prob_better * 100, 2),
-            "lift_mean": round(expected_uplift, 2),
-            "credible_interval_95": (round(credible_interval[0], 2), round(credible_interval[1], 2)),
-            "risk_expected_loss": round(expected_loss, 4),
-            "n_companies_analyzed": len(df_company_level)
+            "value": round(prob * 100, 2),
+            "lift_mean": round(mean_lift, 2),
+            "credible_interval_95": (round(ci[0], 2), round(ci[1], 2)),
+            "risk_expected_loss": round(exp_loss, 4),
+            "n_companies_analyzed": len(df_agg)
         }
 
-# --- Quick Test ---
 if __name__ == "__main__":
-    # Load the data we made in Module 1
-    df_trans = pd.read_csv("transaction_logs.csv")
-    df_meta = pd.read_csv("company_metadata.csv")
-    
-    # Merge (The Agent would do this step via pandas)
-    full_df = df_trans.merge(df_meta, on='company_id')
-    
-    # Run Analysis
-    tool = BayesianReasoning()
-    result = tool.analyze_experiment(full_df)
-    
-    print("\n📢 ANALYSIS REPORT:")
-    print(f"Probability Treatment is Better: {result['value']}%")
-    print(f"Estimated Reduction in Days: {result['lift_mean']} days")
-    print(f"95% Credible Interval: {result['credible_interval_95']}")
-    print(f"Risk (Expected Loss): {result['risk_expected_loss']}")
+    import os
+    if not os.path.exists("transaction_logs.csv"):
+        print("run simulation first")
+    else:
+        df_trans = pd.read_csv("transaction_logs.csv")
+        df_meta = pd.read_csv("company_metadata.csv")
+        full_df = df_trans.merge(df_meta, on='company_id')
+
+        tool = BayesianReasoning()
+        result = tool.analyze_experiment(full_df)
+
+        print("\nResults:")
+        print(f"Prob better: {result['value']}%")
+        print(f"Lift: {result['lift_mean']} days")
+        print(f"95% CI: {result['credible_interval_95']}")
+        print(f"Risk: {result['risk_expected_loss']}")
