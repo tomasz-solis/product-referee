@@ -73,6 +73,14 @@ GOOGLE_API_KEY="AIza..."
 streamlit run app.py
 ```
 
+## Recent Updates
+
+- added error handling and input validation
+- refactored state management (removed file I/O)
+- added logging throughout
+- created config.py for constants
+- added basic test suite
+
 ## License
 
 MIT
@@ -80,6 +88,5 @@ MIT
 ## Contact
 
 Tomasz Solis
-- Email: tomasz.solis@gmail.com
 - [LinkedIn](linkedin.com/in/tomaszsolis)
 - [GitHub](github.com/tomasz-solis)
