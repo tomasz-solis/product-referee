@@ -127,6 +127,6 @@ app = workflow.compile()
 
 if __name__ == "__main__":
     result = app.invoke({"messages": []})
-    print("\n" + "="*40)
+    print()
     print(result['messages'][-1])
-    print("="*40)
+    print()

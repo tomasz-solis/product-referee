@@ -60,7 +60,7 @@ class B2BSpendSimulator:
         Main execution method. 
         Returns: (transactions_df, companies_metadata_df)
         """
-        print(f"🏗️  Spinning up B2B Simulation: {n_companies} companies...")
+        print(f"Generating B2B simulation for {n_companies} companies...")
         
         df_companies = self._generate_companies(n_companies)
         df_users = self._generate_users(df_companies)
@@ -126,8 +126,8 @@ class B2BSpendSimulator:
         # Cleanup
         output_cols = ['transaction_date', 'user_id', 'company_id', 'amount', 'days_to_submit']
         
-        print(f"✅ Simulation Complete. Generated {len(df_trans)} transactions.")
-        print(f"📉 Ground Truth Effect: {effect_size_days} days reduction in submission time.")
+        print(f"Simulation complete. Generated {len(df_trans)} transactions.")
+        print(f"Ground-truth effect: {effect_size_days} days reduction in submission time.")
         
         return df_trans[output_cols], df_companies
 

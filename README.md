@@ -1,92 +1,86 @@
-# ⚖️ The Product Referee
+# Product Referee
 
-![Python](https://img.shields.io/badge/Python-3.14-blue)
-![Streamlit](https://img.shields.io/badge/Streamlit-1.31-FF4B4B)
-![OpenAI](https://img.shields.io/badge/AI-GPT--4o-green)
-![Gemini](https://img.shields.io/badge/AI-Gemini--1.5-yellow)
-![SciPy](https://img.shields.io/badge/Stats-SciPy-orange)
+Product Referee is a synthetic experiment-decision pipeline for B2B product
+tests. It simulates an experiment, estimates the treatment effect with Bayesian
+inference, and applies a deterministic ship-or-rollback rule based on posterior
+probability and expected loss.
 
-**An Agentic Workflow for Adjudicating B2B Product Experiments.**
+The project is about the decision layer. A p-value answers whether the observed
+result is surprising under a null. Product teams usually need a different answer:
+given the likely lift and the cost of being wrong, should we ship?
 
-> *"What if you could clone a Data Scientist and have them review every A/B test 24/7?"*
+## Flow
 
-## 🚀 The Concept
-Most AI Agents just summarize text. **The Product Referee** performs **Quantitative Reasoning**. 
-
-It simulates a B2B SaaS environment, generates synthetic transaction logs with hidden causal effects, runs Bayesian inference, and uses an LLM (GPT-4o/Gemini) to make a business decision based on **Risk (Expected Loss)** rather than just p-values.
-
-## 🏗️ Architecture
-
-The system is built on **LangGraph** (Stateful Multi-Agent Orchestration).
+Three stages are orchestrated with LangGraph:
 
 ```mermaid
 graph TD
-    A[Start] --> B(Simulator Node)
-    B -->|Raw Logs + Metadata| C(Analyst Node)
-    C -->|Bayesian Probabilities| D(Referee Node)
-    D -->|Reasoning + Verdict| E[End]
+    A[Start] --> B(Simulator)
+    B -->|Raw logs + metadata| C(Analyst)
+    C -->|Posterior lift + expected loss| D(Referee)
+    D -->|Verdict + rationale| E[End]
 ```
 
-1. B2B Metaverse (Simulator):
+Simulator:
 
-    - Generates realistic Fintech transaction data (Transactions, Wallets, Users)
-    - Implements Cluster Randomization (randomizing by Company, not User) to mimic real B2B constraints.
-    - Injects hidden causal effects (e.g., "Treatment reduces submission time by 2.0 days").
+- generates synthetic fintech transaction data
+- randomizes at company level, not user level
+- injects a known causal effect so the pipeline can be checked against ground
+  truth
 
-2. Analyst (Bayesian Engine):
+Analyst:
 
-    - Aggregates data by Company (solving the "Unit of Analysis" problem).
-    - Runs Monte Carlo simulations to estimate the posterior probability of lift
-    - Calculates Expected Loss to quantify decision risk.
+- aggregates to the company level before inference
+- estimates posterior probability of positive lift
+- estimates expected loss from shipping when the true effect is null or negative
 
-3. Referee (Decision Agent):
+Referee:
 
-    - **Logic:** Uses a "Resilient Router" pattern. Tries GPT-4o first; auto-falls back to Gemini 1.5 Flash if OpenAI is down or API key is not provided.
-    - **Rubric:** * If Prob > 95% → **SHIP**.
-        - If Prob > 85% AND Risk < 0.1 → **SHIP (Low Risk)**.
-        - Otherwise → **ROLLBACK**.
+- applies a fixed decision rule
+- uses an LLM only to write the rationale in plain language
+- keeps the decision deterministic across providers
 
-## 🛠️ Tech Stack
+Decision rule:
+
+- probability of positive lift above 95%: ship
+- probability above 85% and expected loss below 0.1: ship as low risk
+- otherwise: roll back
+
+## Scope
+
+This is a method demonstration on synthetic data with a known injected effect. It
+is not calibrated on real transaction data, and the thresholds are chosen rather
+than learned. Treat it as a worked example of risk-aware experiment decisions,
+not as a production policy.
+
+## Tech Stack
+
 - Orchestration: LangGraph
-- Reasoning: OpenAI GPT-4o / Google Gemini 1.5 Flash (Fallback)
-- Inference: `scipy` (Bayesian approximation via T-distribution)
-- Data: `pandas`, `numpy` (Vectorized generation)
+- Rationale generation: GPT-4o, with Gemini 1.5 Flash as fallback
+- Inference: SciPy
+- Data: pandas, NumPy
 
-## ⚡ Quick Start
-1. Clone the repo
+## Quick Start
+
 ```bash
 git clone https://github.com/tomasz-solis/product-referee.git
 cd product-referee
-```
-2. Install dependencies
-```bash
 pip install -r requirements.txt
 ```
-3. Set up keys 
-Create a .env file:
-```toml
+
+Add a `.env` file with your keys:
+
+```text
 OPENAI_API_KEY="sk-..."
 GOOGLE_API_KEY="AIza..."
 ```
-4. Run the Referee
+
+Run it:
+
 ```bash
 streamlit run app.py
 ```
 
-## Recent Updates
-
-- added error handling and input validation
-- refactored state management (removed file I/O)
-- added logging throughout
-- created config.py for constants
-- added basic test suite
-
 ## License
 
 MIT
-
-## Contact
-
-Tomasz Solis
-- [LinkedIn](linkedin.com/in/tomaszsolis)
-- [GitHub](github.com/tomasz-solis)
