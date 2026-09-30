@@ -1,17 +1,12 @@
 # Product Referee
 
-Product Referee is a synthetic experiment-decision pipeline for B2B product
-tests. It simulates an experiment, estimates the treatment effect with Bayesian
-inference, and applies a deterministic ship-or-rollback rule based on posterior
-probability and expected loss.
+A synthetic pipeline for experiment decisions in B2B product tests. It simulates an experiment, estimates the treatment effect with Bayesian inference, and applies a fixed ship-or-rollback rule based on posterior probability and expected loss.
 
-The project is about the decision layer. A p-value answers whether the observed
-result is surprising under a null. Product teams usually need a different answer:
-given the likely lift and the cost of being wrong, should we ship?
+It is about the decision. A p-value says whether a result is surprising under a null. Product teams usually need something else: given the likely lift and the cost of being wrong, should we ship?
 
 ## Flow
 
-Three stages are orchestrated with LangGraph:
+LangGraph runs three stages:
 
 ```mermaid
 graph TD
@@ -21,46 +16,32 @@ graph TD
     D -->|Verdict + rationale| E[End]
 ```
 
-Simulator:
-
-- generates synthetic fintech transaction data
-- randomizes at company level, not user level
-- injects a known causal effect so the pipeline can be checked against ground
-  truth
-
-Analyst:
-
-- aggregates to the company level before inference
-- estimates posterior probability of positive lift
-- estimates expected loss from shipping when the true effect is null or negative
-
-Referee:
-
-- applies a fixed decision rule
-- uses an LLM only to write the rationale in plain language
-- keeps the decision deterministic across providers
+| Stage | What it does |
+|---|---|
+| Simulator | Generates synthetic fintech transaction data, randomised at company level (not user level), with a known injected effect so the pipeline can be checked against the truth. |
+| Analyst | Aggregates to company level before inference, then estimates the posterior probability of a positive lift and the expected loss from shipping if the true effect is zero or negative. |
+| Referee | Applies a fixed decision rule and explains it in plain language. In the simulation demo, the LLM is given the rule, applies it and writes the explanation. In the upload path, the rule runs in code. |
 
 Decision rule:
 
-- probability of positive lift above 95%: ship
-- probability above 85% and expected loss below 0.1: ship as low risk
-- otherwise: roll back
+| Condition | Verdict |
+|---|---|
+| Probability of positive lift above 95% | Ship |
+| Probability above 85% and expected loss below 0.1 | Ship as low risk |
+| Anything else | Roll back |
 
 ## Scope
 
-This is a method demonstration on synthetic data with a known injected effect. It
-is not calibrated on real transaction data, and the thresholds are chosen rather
-than learned. Treat it as a worked example of risk-aware experiment decisions,
-not as a production policy.
+A method demo on synthetic data with a known injected effect. It isn't calibrated on real transactions, and the thresholds are chosen, not learned. Read it as a worked example of risk-aware experiment decisions, not a production policy.
 
-## Tech Stack
+## Stack
 
-- Orchestration: LangGraph
-- Rationale generation: GPT-4o, with Gemini 1.5 Flash as fallback
-- Inference: SciPy
-- Data: pandas, NumPy
+- Orchestration: LangGraph.
+- Explanations: GPT-4o, with Gemini 1.5 Flash as fallback.
+- Inference: SciPy.
+- Data: pandas, NumPy.
 
-## Quick Start
+## Quick start
 
 ```bash
 git clone https://github.com/tomasz-solis/product-referee.git

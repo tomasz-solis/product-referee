@@ -96,7 +96,7 @@ def referee_node(state: AgentState):
 
     Format:
     **DECISION:** [SHIP / ROLLBACK]
-    **REASONING:** [1 sentence explanation]
+    **REASONING:** [1 plain sentence, no jargon, no em dashes]
     """
 
     user_prompt = f"""
